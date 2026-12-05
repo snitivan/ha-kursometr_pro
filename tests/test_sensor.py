@@ -2,12 +2,14 @@
 
 from types import SimpleNamespace
 
+from custom_components.kursometr_cbr.const import DOMAIN
 from custom_components.kursometr_cbr.coordinator import RateData
 from custom_components.kursometr_cbr.sensor import (
     ICONS,
     STATUS_OK,
     STATUS_PENDING,
     KursometrForecastSensor,
+    KursometrHistorySensor,
     KursometrSensor,
 )
 
@@ -58,3 +60,17 @@ def test_forecast_available_with_data():
     attrs = sensor.extra_state_attributes
     assert attrs["status"] == STATUS_OK
     assert attrs["date"] == "2026-12-07"
+
+
+def test_all_sensors_share_one_device():
+    entry = SimpleNamespace(entry_id="entry1", title="USD → RUB")
+    coord = SimpleNamespace(currency="USD", data=USD)
+    main = KursometrSensor(coord, entry)
+    history = KursometrHistorySensor(coord, entry)
+    forecast = KursometrForecastSensor(coord, entry)
+    for sensor in (main, history, forecast):
+        info = sensor.device_info
+        assert info["identifiers"] == {(DOMAIN, "entry1")}
+        assert info["name"] == "USD → RUB"
+        assert info["manufacturer"] == "Банк России"
+        assert info["model"] == "USD"

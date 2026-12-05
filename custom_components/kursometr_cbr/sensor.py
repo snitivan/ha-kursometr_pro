@@ -20,6 +20,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.core import callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -53,6 +54,21 @@ ICONS = {
     "GOLD": "mdi:gold",
     "SILVER": "mdi:silver",
 }
+
+
+def _device_info(entry, coordinator) -> DeviceInfo:
+    """Устройство инструмента: три сенсора группируются под ним.
+
+    Благодаря устройству запись можно назначить в пространство (area) —
+    сенсоры без устройства в HA привязать к пространству нельзя.
+    """
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry.entry_id)},
+        name=entry.title,
+        manufacturer="Банк России",
+        model=coordinator.currency,
+        configuration_url="https://www.cbr.ru/",
+    )
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -92,6 +108,7 @@ class KursometrSensor(CoordinatorEntity, SensorEntity):
         self._attr_unique_id = f"{entry.entry_id}_{coordinator.currency}"
         self._attr_name = f"Курс {coordinator.currency}"
         self._attr_icon = ICONS.get(coordinator.currency, "mdi:cash")
+        self._attr_device_info = _device_info(entry, coordinator)
 
     @property
     def native_unit_of_measurement(self):
@@ -138,6 +155,7 @@ class _KursometrDaySensor(CoordinatorEntity, SensorEntity):
             f"{entry.entry_id}_{coordinator.currency}_{suffix}"
         )
         self._attr_name = f"Курс {coordinator.currency} ({suffix})"
+        self._attr_device_info = _device_info(entry, coordinator)
 
     async def async_refresh_extra(self) -> None:
         raise NotImplementedError
