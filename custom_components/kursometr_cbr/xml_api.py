@@ -10,17 +10,19 @@
 парсинг выполняется стандартной библиотекой ``xml.etree.ElementTree`` —
 никаких дополнительных зависимостей не требуется.
 
-Важное ограничение сервиса: методы с датой в прошлом отдают данные только
-на даты, которые ЦБ уже опубликовал, а «будущие» курсы (завтрашние)
-публикуются вечером предыдущего рабочего дня и доступны тем же методом
-``GetCursOnDateXML``.
+Особенность сервиса: ``GetCursOnDateXML`` на любую дату возвращает курс,
+действующий в этот день. ЦБ устанавливает новый курс вечером рабочего дня
+(около 18:30 МСК), и он действует со следующего календарного дня до новой
+публикации. Поэтому в выходные и праздники сервис отдаёт последний
+опубликованный курс («перенос»), а ``GetLatestDate`` — последнюю дату,
+на которую курс установлен явно.
 """
 
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from xml.etree import ElementTree as ET
 
 import aiohttp
@@ -57,20 +59,9 @@ class DailyRates:
     metals: dict[str, MetalRate]
 
 
-def previous_weekday(day: date) -> date:
-    """Предыдущий рабочий день ЦБ (ПН..ПТ).
-
-    Курс «на завтра» публикуется заранее только в рабочие дни; в выходные
-    и праздники сервис данных не отдаёт — это штатная ситуация, для которой
-    сенсор показывает временную заглушку.
-    """
-    prev = day - timedelta(days=1)
-    while prev.weekday() >= 5:
-        prev -= timedelta(days=1)
-    return prev
-
-
-_previous_weekday = previous_weekday
+def moscow_today() -> date:
+    """Текущая дата в Москве (UTC+3, без сезонного перевода часов)."""
+    return (datetime.now(timezone.utc) + timedelta(hours=3)).date()
 
 
 def _envelope(method: str, body_xml: str = "") -> str:
@@ -215,14 +206,6 @@ class CbrXmlApi:
 
         return DailyRates(date=latest, currencies=currencies, metals=metals)
 
-    async def async_get_yesterday_rates(self) -> DailyRates | None:
-        """Курсы за предыдущий рабочий день относительно последней даты ЦБ.
-
-        ``None`` — если ЦБ не публикует курсы на эту дату (праздники).
-        """
-        latest = date.fromisoformat(await self.async_get_latest_date())
-        return await self.async_get_rates_on_date(previous_weekday(latest))
-
     async def async_get_rates_on_date(self, day: date) -> DailyRates | None:
         """Курсы на произвольную дату; ``None`` — если ЦБ их не публикует."""
         try:
@@ -238,16 +221,35 @@ class CbrXmlApi:
         )
 
     async def async_get_tomorrow_rates(self) -> DailyRates | None:
-        """Курсы «на завтра» — ЦБ публикует их заранее только в рабочие дни.
+        """Курс, который будет действовать завтра (по Москве).
 
-        Возвращает ``None``, если данных ещё нет (выходные, праздники или
-        публикация ещё не состоялась) — это штатная ситуация, а не ошибка.
+        ЦБ устанавливает новый курс вечером рабочего дня (~18:30 МСК); он
+        действует со следующего календарного дня до новой публикации.
+        Завтрашний курс известен заранее, если до завтра не выйдет ни одной
+        новой публикации: либо он уже установлен явно (``GetLatestDate``
+        дошёл до завтра), либо между последней публикацией и сегодня нет
+        рабочих дней (выходные).
+
+        ``None`` — курс на завтра ещё не определён: сегодня рабочий день,
+        и вечерняя публикация, которая его установит, ещё не вышла. В
+        праздники, выпадающие на будни, сенсор консервативно остаётся в
+        ожидании до следующего рабочего дня.
         """
         latest = date.fromisoformat(await self.async_get_latest_date())
-        target = latest + timedelta(days=1)
-        if target.weekday() >= 5:
-            return None
-        return await self.async_get_rates_on_date(target)
+        today = moscow_today()
+        tomorrow = today + timedelta(days=1)
+        if tomorrow <= latest:
+            # Курс на завтра уже установлен явно (вечерняя публикация вышла).
+            return await self.async_get_rates_on_date(tomorrow)
+        # Завтра ещё не опубликовано. Курс «переносом» известен наверняка,
+        # только если между latest и сегодня нет рабочих дней: в рабочий
+        # день выйдет публикация и изменит курс.
+        day = latest
+        while day <= today:
+            if day.weekday() < 5:
+                return None
+            day += timedelta(days=1)
+        return await self.async_get_rates_on_date(tomorrow)
 
     async def async_get_currency_options(self) -> dict[str, str]:
         """Валютный список для мастера настройки (без металлов).

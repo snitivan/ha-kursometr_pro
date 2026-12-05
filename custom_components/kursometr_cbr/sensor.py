@@ -1,10 +1,11 @@
 """Сенсоры курсов Курса ЦБ РФ.
 
 На каждый выбранный инструмент создаются три сенсора: текущий курс,
-курс за предыдущий рабочий день («вчера») и курс «на завтра». Последний
-ЦБ публикует заранее только в рабочие дни — до появления данных сенсор
-«на завтра» остаётся недоступным (``unavailable``), а статус с подсказкой
-когда появятся значения показывает его атрибут ``status``.
+курс за вчерашний день («вчера») и курс «на завтра». Завтрашний курс
+известен заранее после вечерней публикации ЦБ (~18:30 МСК) и в выходные,
+когда действует последний опубликованный курс. Пока курс на завтра не
+определён (будни до публикации), сенсор недоступен (``unavailable``), а
+атрибут ``status`` подсказывает, когда появятся значения.
 """
 
 from __future__ import annotations
@@ -63,16 +64,17 @@ async def async_setup_entry(hass, entry, async_add_entities):
     )
 
     # Вчерашний и завтрашний курсы приходят отдельными запросами к ЦБ,
-    # поэтому обновляем их независимо от основного координатора:
-    # сразу после добавления сенсоров и далее каждые сутки (ЦБ публикует
-    # завтрашние курсы вечером предыдущего рабочего дня, около 18:30 МСК).
+    # поэтому обновляем их независимо от основного координатора: сразу
+    # после добавления сенсоров и далее каждые 15 минут. Кеши по дате в
+    # координаторе не дают лишних запросов: реальный опрос происходит при
+    # смене суток и когда ЦБ публикует завтрашний курс (~18:30 МСК).
     async def _refresh_extras(_now=None):
         await asyncio.gather(
             history.async_refresh_extra(), forecast.async_refresh_extra()
         )
 
     entry.async_on_unload(
-        async_track_time_interval(hass, _refresh_extras, timedelta(days=1))
+        async_track_time_interval(hass, _refresh_extras, timedelta(minutes=15))
     )
     entry.async_create_background_task(
         hass, _refresh_extras(), f"{DOMAIN}_extras_{entry.entry_id}"
@@ -147,8 +149,9 @@ class _KursometrDaySensor(CoordinatorEntity, SensorEntity):
 
     @property
     def available(self):
-        # Доступность следует за наличием числовых данных.
-        return self.coordinator.last_update_success and self._extra is not None
+        # Доступность следует за наличием числовых данных: кешированные
+        # «вчера»/«на завтра» остаются доступными и при сбое опроса ЦБ.
+        return self._extra is not None
 
     @property
     def native_unit_of_measurement(self):

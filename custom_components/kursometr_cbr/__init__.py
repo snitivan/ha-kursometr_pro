@@ -15,18 +15,23 @@ from .xml_api import CbrXmlApi
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
+def _scan_interval(entry) -> int:
+    """Интервал опроса: опции имеют приоритет над данными записи."""
+    return int(
+        entry.options.get(
+            CONF_SCAN_INTERVAL,
+            entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+        )
+    )
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     api = CbrXmlApi(async_get_clientsession(hass))
-    interval = int(
-        entry.options.get(
-            CONF_SCAN_INTERVAL,
-            entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-        )
-    )
+    interval = _scan_interval(entry)
     coordinator = KursometrCoordinator(
         hass,
         api,

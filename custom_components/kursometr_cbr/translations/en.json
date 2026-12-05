@@ -2,45 +2,45 @@
   "config": {
     "step": {
       "user": {
-        "title": "Курс ЦБ РФ",
+        "title": "CBR Exchange Rates",
         "description": "Select currencies and precious metals (multiple at once) and the polling frequency. All selected instruments are added automatically after the wizard finishes.",
         "data": {
-          "currency": "Инструмент",
-          "scan_interval": "Интервал обновления (секунды)"
+          "currency": "Instrument",
+          "scan_interval": "Update interval (seconds)"
         }
       },
       "init": {
-        "title": "Настройки Курса ЦБ РФ",
-        "description": "Можно сменить инструмент или подкрутить частоту опроса.",
+        "title": "CBR Exchange Rates settings",
+        "description": "You can change the instrument or adjust the polling frequency.",
         "data": {
-          "currency": "Инструмент",
-          "scan_interval": "Интервал обновления (секунды)"
+          "currency": "Instrument",
+          "scan_interval": "Update interval (seconds)"
         }
       }
     },
     "error": {
-      "cannot_connect": "ЦБ не отвечает. Показан короткий список валют — курс подтянется, когда интернет вернётся.",
-      "invalid_interval": "Нужно от 10 до 86400 секунд.",
-      "invalid_selection": "Не отмечено ни одного инструмента: заголовки «Валюты» и «Драгметаллы» выбирать не нужно."
+      "cannot_connect": "The CBR is not responding. A short currency list is shown — the rate will load once the connection is back.",
+      "invalid_interval": "Must be between 10 and 86400 seconds.",
+      "invalid_selection": "No instrument selected: the “Currencies” and “Precious metals” headers are not selectable."
     },
     "abort": {
-      "already_configured": "Такой курс уже измеряется."
+      "already_configured": "This rate is already being measured."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Настройки Курса ЦБ РФ",
-        "description": "Смените инструмент или частоту опроса.",
+        "title": "CBR Exchange Rates settings",
+        "description": "Change the instrument or the polling frequency.",
         "data": {
-          "currency": "Инструмент",
-          "scan_interval": "Интервал обновления (секунды)"
+          "currency": "Instrument",
+          "scan_interval": "Update interval (seconds)"
         }
       }
     },
     "error": {
-      "invalid_interval": "Нужно от 10 до 86400 секунд.",
-      "invalid_selection": "Отметьте ровно один инструмент: заголовки «Валюты» и «Драгметаллы» выбирать не нужно."
+      "invalid_interval": "Must be between 10 and 86400 seconds.",
+      "invalid_selection": "Select exactly one instrument: the “Currencies” and “Precious metals” headers are not selectable."
     }
   }
 }
