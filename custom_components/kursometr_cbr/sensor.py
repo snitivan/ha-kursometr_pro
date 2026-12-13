@@ -14,11 +14,7 @@ import asyncio
 from datetime import timedelta
 import logging
 
-from homeassistant.components.sensor import (
-    SensorDeviceClass,
-    SensorEntity,
-    SensorStateClass,
-)
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_track_time_interval
@@ -100,8 +96,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class KursometrSensor(CoordinatorEntity, SensorEntity):
     """Текущий курс выбранной валюты или металла."""
 
+    # Курс не накапливается, поэтому state_class не задаём: HA для
+    # device_class monetary допускает только None или total.
     _attr_device_class = SensorDeviceClass.MONETARY
-    _attr_state_class = SensorStateClass.MEASUREMENT
 
     def __init__(self, coordinator, entry):
         super().__init__(coordinator)
@@ -144,7 +141,6 @@ class _KursometrDaySensor(CoordinatorEntity, SensorEntity):
     """
 
     _attr_device_class = SensorDeviceClass.MONETARY
-    _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_icon = "mdi:clock-outline"
 
     def __init__(self, coordinator, entry, suffix: str):
