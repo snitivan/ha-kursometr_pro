@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 
+from homeassistant.components.sensor import SensorStateClass
+
 from custom_components.kursometr_cbr.const import DOMAIN
 from custom_components.kursometr_cbr.coordinator import RateData
 from custom_components.kursometr_cbr.sensor import (
@@ -60,6 +62,22 @@ def test_forecast_available_with_data():
     attrs = sensor.extra_state_attributes
     assert attrs["status"] == STATUS_OK
     assert attrs["date"] == "2026-12-07"
+
+
+def test_sensors_keep_measurement_for_statistics():
+    # measurement даёт долгосрочную статистику; device_class monetary
+    # запрещает measurement, поэтому его у курсов быть не должно.
+    # Проверяем на экземплярах: метaclass HA превращает _attr_* класса
+    # в property, на классе значение не прочитать.
+    entry = SimpleNamespace(entry_id="entry1", title="USD → RUB")
+    coord = SimpleNamespace(currency="USD", data=USD)
+    for sensor in (
+        KursometrSensor(coord, entry),
+        KursometrHistorySensor(coord, entry),
+        KursometrForecastSensor(coord, entry),
+    ):
+        assert sensor.state_class == SensorStateClass.MEASUREMENT
+        assert sensor.device_class is None
 
 
 def test_all_sensors_share_one_device():
